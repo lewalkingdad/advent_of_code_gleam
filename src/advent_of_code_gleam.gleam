@@ -51,9 +51,17 @@ fn command_handler(cmd: Command) -> Nil {
 }
 
 fn run_download(year: Int, day: Int) -> Result(Nil, AppError) {
-  use token <- result.try(get_env("AOC_TOKEN"))
   use puzzle_path <- result.try(get_env("AOC_PUZZLE_PATH"))
+
+  let dir = filepath.join(puzzle_path, int.to_string(year))
+  let file = filepath.join(dir, "day" <> int.to_string(day) <> ".txt")
+
+  //Skip download if the file exists.
+  assert Ok(False) == simplifile.exists(file, True) as {"Puzzle input already exists in " <> file }
+
+  use token <- result.try(get_env("AOC_TOKEN"))
   use puzzle <- result.try(download(year, day, token))
+
 
   save_puzzle(puzzle, puzzle_path, year, day)
 }
