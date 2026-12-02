@@ -2,6 +2,7 @@ import gleam/http/request
 import gleam/httpc
 import gleam/int
 import gleam/io
+import gleam/pair
 import gleam/result
 import gleam/string
 
@@ -9,6 +10,7 @@ import argv
 import envoy
 import filepath
 import simplifile
+import solvers
 
 pub type Command {
   Download(year: Int, day: Int)
@@ -17,6 +19,7 @@ pub type Command {
 
 pub type AppError {
   FileError(simplifile.FileError)
+  NoSolver()
   MissingEnvironmentVariable(environment_variable_name: String)
   EmptyEnvironmentVariable(environment_variable_name: String)
   RequestFailed(httpc.HttpError)
@@ -46,8 +49,32 @@ fn command_handler(cmd: Command) -> Nil {
       Ok(Nil) -> io.println("puzzle saved")
       Error(error) -> io.println("download failed: " <> string.inspect(error))
     }
-    Run(year, day) -> io.println("will run solution  for year " <> int.to_string(year) <> " and day " <> int.to_string(day))
+    Run(year, day) -> case run_solution(year, day) {
+      Ok(solution) -> {
+        io.println("Year: " <> int.to_string(year) <> " Day: " <> int.to_string(day))
+        io.println("Part1: " <> pair.first(solution))
+        io.println("Part2: " <> pair.second(solution))
+      }
+      Error(_) -> io.println_error("No solver found for Year: " <> int.to_string(year) <> " and Day: " <> int.to_string(day))
+    }
   }
+}
+
+fn run_solution(year: Int, day: Int) -> Result(#(String, String), AppError) {
+  use solver <- result.try(
+    solvers.find(year, day) |> result.replace_error(NoSolver)
+  )
+  use puzzle_path <- result.try(get_env("AOC_PUZZLE_PATH"))
+  let file = puzzle_path
+  |> filepath.join(int.to_string(year))
+  |> filepath.join("day" <> int.to_string(day) <> ".txt")
+
+  use input <- result.try(
+    simplifile.read(from: file) |> result.map_error(FileError)
+  )
+
+  let solution = solver(input)
+  Ok(solution)
 }
 
 fn run_download(year: Int, day: Int) -> Result(Nil, AppError) {
@@ -62,7 +89,6 @@ fn run_download(year: Int, day: Int) -> Result(Nil, AppError) {
   use token <- result.try(get_env("AOC_TOKEN"))
   use puzzle <- result.try(download(year, day, token))
 
-
   save_puzzle(puzzle, puzzle_path, year, day)
 }
 
@@ -73,7 +99,6 @@ fn save_puzzle(puzzle: String, puzzle_path: String, year: Int, day: Int) -> Resu
   use _ <- result.try(simplifile.create_directory_all(dir) |> result.map_error(FileError),)
   simplifile.write(to: file, contents: puzzle) |> result.map_error(FileError)
 }
-
 
 fn download(year: Int, day: Int, token: String) -> Result(String, AppError) {
   let url =
