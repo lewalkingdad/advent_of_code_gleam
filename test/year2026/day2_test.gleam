@@ -5,15 +5,16 @@ pub fn main() -> Nil {
   gleeunit.main()
 }
 
-
 pub fn part1_test() {
-  let input: String = "roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv"
-
-  assert part1(prepare_input(input)) == "16"
+  assert part1(prepare_input("obbvb")) == "16"
+  assert part1(prepare_input("roygbv")) == "11"
+  assert part1(prepare_input("vbgyor")) == "30"
+  assert part1(prepare_input("vvvvvv")) == "35"
 }
 
 pub fn part2_test() {
-    let input: String = "roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv"
-
-  assert part2(prepare_input(input)) == "todo"
+  assert part2(prepare_input("rybryb")) == "32"
+  assert part2(prepare_input("vrvbvg")) == "33"
+  assert part2(prepare_input("groovyyoyo")) == "55"
+  assert part2(prepare_input("roygbvroygbvroygbv")) == "103"
 }
