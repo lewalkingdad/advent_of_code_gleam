@@ -1,0 +1,69 @@
+# .kakrc.local — project-local Kakoune config for this Gleam project.
+# Sourced by ~/.config/kak/kakrc when kak is started from this directory.
+# `gleam` comes from the direnv/guix environment, so start kak from a shell
+# where .envrc has been loaded.
+
+# ---------------------------------------------------------------------------
+# Language server + formatter
+# ---------------------------------------------------------------------------
+# kakoune-lsp has no built-in entry for Gleam; the server ships with the
+# compiler as `gleam lsp`.
+hook global BufSetOption filetype=gleam %{
+    set-option buffer lsp_servers %{
+        [gleam]
+        root_globs = ["gleam.toml"]
+        command = "gleam"
+        args = ["lsp"]
+    }
+
+    # :format-buffer fallback that works without the server.
+    set-option buffer formatcmd 'gleam format --stdin'
+
+    # Format on save, same mechanism as the other languages in kakrc.
+    try %{
+        remove-hooks buffer format-on-save
+        hook buffer -group format-on-save BufWritePre .* lsp-formatting-sync
+    }
+}
+
+hook global WinSetOption filetype=gleam %{
+    # Matches `gleam format` and .editorconfig.
+    set-option window indentwidth 2
+    set-option window tabstop 2
+
+    try %{
+        lsp-enable-window
+        lsp-inlay-diagnostics-enable window
+        lsp-auto-signature-help-enable
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Build / test / run   (<space>g ...)
+# ---------------------------------------------------------------------------
+# Output lands in the *make* buffer: `:make test` == `gleam test`.
+set-option global makecmd gleam
+
+define-command gleam-day -params 1 \
+    -docstring "gleam-day <run|download>: run that command for the year/day of the current buffer" %{
+    evaluate-commands %sh{
+        # Works from src/year2026/day2.gleam and test/year2026/day2_test.gleam.
+        cmd=$1
+        set -- $(printf '%s\n' "$kak_buffile" |
+            sed -n 's|.*/year\([0-9]\{4\}\)/day\([0-9]\{1,2\}\)[^/]*$|\1 \2|p')
+        if [ $# -eq 2 ]; then
+            printf 'make run %s %s %s\n' "$cmd" "$1" "$2"
+        else
+            printf 'fail "not a yearYYYY/dayN buffer"\n'
+        fi
+    }
+}
+
+declare-user-mode gleam
+map global user  g ': enter-user-mode gleam<ret>'  -docstring 'Gleam'
+map global gleam b ': make build<ret>'             -docstring 'gleam build'
+map global gleam c ': make check<ret>'             -docstring 'gleam check'
+map global gleam t ': make test<ret>'              -docstring 'gleam test'
+map global gleam r ': gleam-day run<ret>'          -docstring 'run solution for this day'
+map global gleam d ': gleam-day download<ret>'     -docstring 'download puzzle for this day'
+map global gleam f ': format-buffer<ret>'          -docstring 'gleam format (no LSP)'
